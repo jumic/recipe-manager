@@ -1,0 +1,2 @@
+bucket = "<state bucket in the prod account>"
+region = "<region>"

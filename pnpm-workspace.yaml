@@ -1,0 +1,19 @@
+packages:
+  - apps/*
+  - packages/*
+  - infra/cdk
+
+catalog:
+  '@types/node': ^26.6.11
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+
+allowBuilds:
+  '@parcel/watcher': false
+  esbuild: false
+  lmdb: false
+  msgpackr-extract: false
+  simple-git-hooks: false
+
+minimumReleaseAgeExclude:
+  - lint-staged@17.6.3
