@@ -21,7 +21,8 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: github-actions
-    directory: /
+    # The composite actions in .github/actions pin actions too.
+    directories: [/, /.github/actions/*]
     schedule:
       interval: weekly
     cooldown:

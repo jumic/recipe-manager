@@ -8,9 +8,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@recipe-manager/recipe-model": "workspace:*"
+    "@aws-lambda-powertools/logger": "^2.37.0",
+    "@recipe-manager/recipe-model": "workspace:*",
+    "hono": "^4.13.23"
   },
   "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

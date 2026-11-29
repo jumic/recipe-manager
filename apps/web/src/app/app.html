@@ -1,4 +1,9 @@
+<header>
+  <h1>{{ title }}</h1>
+  @if (signedIn()) {
+    <button type="button" (click)="signOut()">Sign out</button>
+  }
+</header>
 <main>
-  <h1>{{ title() }}</h1>
+  <router-outlet />
 </main>
-<router-outlet />

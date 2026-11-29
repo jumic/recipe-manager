@@ -199,7 +199,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 #
-# One-time setup from the maintainer's laptop (ADR-0005), in two parts:
+# One-time setup from the maintainer's laptop (ADR-0005), in three parts:
 #
 #   aws     signs in to the dev and prod accounts through IAM Identity Center,
 #           runs `cdk bootstrap` in both and deploys the RecipeManagerBootstrap
@@ -207,10 +207,15 @@ finish() {
 #   github  makes the repository public, creates the GitHub App that merges
 #           Dependabot pull requests, sets its private key, and applies
 #           infra/github with Terraform.
+#   members deploys RecipeManager-dev if it isn't yet, adds the Members to Cognito
+#           (dev: you and the smoke-test Member; prod: the household's two) and
+#           stores the test Member's credentials as dev Environment secrets.
+#           Re-run it after the first prod deploy to add the prod Members.
 #
-#   scripts/setup-wizard.sh            # both parts
+#   scripts/setup-wizard.sh            # all parts
 #   scripts/setup-wizard.sh aws        # only the AWS part
 #   scripts/setup-wizard.sh github     # only the GitHub part (needs the AWS part's values)
+#   scripts/setup-wizard.sh members    # only the Members part (needs the AWS part's values)
 #
 # Values are kept in the gitignored .env at the repo root, so a re-run offers
 # them as defaults. Account IDs and the alarm e-mail never go into git (ADR-0008).
@@ -219,6 +224,7 @@ REGION="eu-central-1"
 GITHUB_REPOSITORY="jumic/recipe-manager"
 AWS_STAGES=10
 GITHUB_STAGES=7
+MEMBERS_STAGES=5
 STACK_PREFIX="RecipeManagerBootstrap"
 GITHUB_OIDC_HOST="token.actions.githubusercontent.com"
 # "create": the bootstrap stack owns the account's GitHub OIDC provider.
@@ -359,7 +365,9 @@ deploy_bootstrap_stack() {
   check_github_oidc_provider "$stage" "$profile" "$account"
   printf '\n'
   if confirm "Deploy $STACK_PREFIX-$stage now?"; then
-    run_cdk deploy "$STACK_PREFIX-$stage" --profile "$profile" --parameters "AlarmEmail=$ALARM_EMAIL"
+    # --exclusively: the app stacks aren't bundled, so the web app isn't built.
+    run_cdk deploy "$STACK_PREFIX-$stage" --exclusively --profile "$profile" \
+      --parameters "AlarmEmail=$ALARM_EMAIL"
     pause "Deployed. Press Enter to continue"
   else
     SKIPPED+=("deploy of $STACK_PREFIX-$stage")
@@ -703,17 +711,179 @@ pause
 
 }
 
+# ── Members part ──────────────────────────────────────────────────────────
+
+APP_STACK_PREFIX="RecipeManager"
+TEST_MEMBER_EMAIL="smoke-test@recipe-manager.invalid"
+EMAIL_PATTERN='^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+
+# app_output STAGE PROFILE KEY prints one output of the app stack, or nothing
+# when it isn't deployed.
+app_output() {
+  local value
+  value=$(aws cloudformation describe-stacks --profile "$2" --region "$REGION" \
+    --stack-name "$APP_STACK_PREFIX-$1" \
+    --query "Stacks[0].Outputs[?OutputKey=='$3'].OutputValue" --output text 2>/dev/null) || return 0
+  [[ "$value" == "None" ]] || printf '%s' "$value"
+}
+
+# member_exists PROFILE POOL EMAIL: whether the user pool has that Member.
+member_exists() {
+  aws cognito-idp admin-get-user --profile "$1" --region "$REGION" \
+    --user-pool-id "$2" --username "$3" >/dev/null 2>&1
+}
+
+# invite_member STAGE PROFILE POOL EMAIL adds a Member. Cognito e-mails them a
+# temporary password; managed login asks for a new one at the first sign-in.
+invite_member() {
+  local stage="$1" profile="$2" pool="$3" email="$4"
+  if member_exists "$profile" "$pool" "$email"; then
+    printf '  %s✓%s %s is already a Member in %s\n' "$GREEN" "$RESET" "$email" "$stage"
+    return
+  fi
+  aws cognito-idp admin-create-user --profile "$profile" --region "$REGION" \
+    --user-pool-id "$pool" --username "$email" --desired-delivery-mediums EMAIL \
+    --user-attributes Name=email,Value="$email" Name=email_verified,Value=true >/dev/null
+  printf '  %s✓%s invited %s to %s: the e-mail with a temporary password is on its way\n' \
+    "$GREEN" "$RESET" "$email" "$stage"
+}
+
+# ask_member_email KEY "Prompt" asks for a Member's e-mail and saves it in .env.
+ask_member_email() {
+  while true; do
+    ask "$1" "$2"
+    [[ "${!1}" =~ $EMAIL_PATTERN ]] && break
+    warn "that doesn't look like an e-mail address"
+  done
+  write_env "$1" "${!1}"
+}
+
+# set_env_secret ENVIRONMENT NAME VALUE sets a secret of a GitHub Environment.
+set_env_secret() {
+  printf '%s' "$3" | gh secret set "$2" --env "$1" --repo "$GITHUB_REPOSITORY"
+  WRITTEN_SECRET+=("$2 ($1)")
+  printf '  %s✓ set%s %s secret %s\n' "$GREEN" "$RESET" "$1" "$2"
+}
+
+# random_password prints a password that meets Cognito's default policy.
+random_password() {
+  printf '%sAa1!' "$(openssl rand -base64 33 | tr -d '/+=\n' | cut -c1-32)"
+}
+
+members_stages() {
+
+stage "Members: tools and sign-ins"
+say "Checking the tools this part needs…"
+for tool in aws gh openssl pnpm; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    warn "$tool is missing: install it and re-run the wizard"
+    exit 1
+  fi
+  printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$tool"
+done
+require_env AWS_PROFILE_DEV AWS_PROFILE_PROD DEV_ACCOUNT_ID PROD_ACCOUNT_ID
+for profile in "$AWS_PROFILE_DEV" "$AWS_PROFILE_PROD"; do
+  if ! caller_account "$profile" >/dev/null; then
+    say "Signing in to $profile…"
+    aws sso login --profile "$profile"
+  fi
+  printf '  %s✓%s AWS profile %s\n' "$GREEN" "$RESET" "$profile"
+done
+while ! gh auth status >/dev/null 2>&1; do
+  say "The GitHub CLI isn't signed in, so starting  gh auth login …"
+  gh auth login --scopes repo || true
+done
+printf '  %s✓%s GitHub CLI\n' "$GREEN" "$RESET"
+pause
+
+stage "Dev account: app stack"
+DEV_USER_POOL_ID=$(app_output dev "$AWS_PROFILE_DEV" UserPoolId)
+if [[ -n "$DEV_USER_POOL_ID" ]]; then
+  printf '  %s✓%s %s-dev is deployed\n' "$GREEN" "$RESET" "$APP_STACK_PREFIX"
+else
+  say "$APP_STACK_PREFIX-dev isn't deployed yet. The pipeline's first run signs in"
+  say "as the test Member, so it has to exist before that run: deploying dev from here."
+  note "This builds the web app, bundles the API and asks you to approve the IAM changes."
+  printf '\n'
+  if confirm "Deploy $APP_STACK_PREFIX-dev now?"; then
+    run_cdk deploy "$APP_STACK_PREFIX-dev" --exclusively --profile "$AWS_PROFILE_DEV"
+    DEV_USER_POOL_ID=$(app_output dev "$AWS_PROFILE_DEV" UserPoolId)
+  fi
+  if [[ -z "$DEV_USER_POOL_ID" ]]; then
+    warn "no dev user pool, so no dev Members: re-run  scripts/setup-wizard.sh members  later"
+    SKIPPED+=("dev Members and test Member secrets (re-run: scripts/setup-wizard.sh members)")
+  fi
+fi
+pause
+
+stage "Dev account: your Member"
+if [[ -z "$DEV_USER_POOL_ID" ]]; then
+  warn "skipped: there is no dev user pool yet"
+else
+  say "You get a Member in dev to try changes before they reach prod."
+  ask_member_email MAINTAINER_EMAIL "Your e-mail address:"
+  invite_member dev "$AWS_PROFILE_DEV" "$DEV_USER_POOL_ID" "$MAINTAINER_EMAIL"
+fi
+pause
+
+stage "Dev account: test Member"
+if [[ -z "$DEV_USER_POOL_ID" ]]; then
+  warn "skipped: there is no dev user pool yet"
+else
+  say "The pipeline's smoke test signs in as $TEST_MEMBER_EMAIL. Its password is"
+  say "generated here, set in Cognito, and stored only as secrets of the dev Environment."
+  note "Re-running this replaces the password."
+  printf '\n'
+  password=$(random_password)
+  if ! member_exists "$AWS_PROFILE_DEV" "$DEV_USER_POOL_ID" "$TEST_MEMBER_EMAIL"; then
+    aws cognito-idp admin-create-user --profile "$AWS_PROFILE_DEV" --region "$REGION" \
+      --user-pool-id "$DEV_USER_POOL_ID" --username "$TEST_MEMBER_EMAIL" --message-action SUPPRESS \
+      --user-attributes Name=email,Value="$TEST_MEMBER_EMAIL" Name=email_verified,Value=true >/dev/null
+  fi
+  aws cognito-idp admin-set-user-password --profile "$AWS_PROFILE_DEV" --region "$REGION" \
+    --user-pool-id "$DEV_USER_POOL_ID" --username "$TEST_MEMBER_EMAIL" \
+    --password "$password" --permanent
+  printf '  %s✓%s test Member %s with a new password\n' "$GREEN" "$RESET" "$TEST_MEMBER_EMAIL"
+  set_env_secret dev SMOKE_TEST_MEMBER_EMAIL "$TEST_MEMBER_EMAIL"
+  set_env_secret dev SMOKE_TEST_MEMBER_PASSWORD "$password"
+  unset password
+fi
+pause
+
+stage "Prod account: household Members"
+PROD_USER_POOL_ID=$(app_output prod "$AWS_PROFILE_PROD" UserPoolId)
+if [[ -z "$PROD_USER_POOL_ID" ]]; then
+  say "$APP_STACK_PREFIX-prod isn't deployed yet: the pipeline deploys it after the"
+  say "first merge to main, once you approve the prod Environment."
+  SKIPPED+=("prod Members: after the first prod deploy, re-run  scripts/setup-wizard.sh members")
+else
+  say "Prod has exactly the household's two Members; each gets an invitation e-mail."
+  printf '\n'
+  ask_member_email HOUSEHOLD_MEMBER_1_EMAIL "First Member's e-mail:"
+  while true; do
+    ask_member_email HOUSEHOLD_MEMBER_2_EMAIL "Second Member's e-mail:"
+    [[ "$HOUSEHOLD_MEMBER_2_EMAIL" != "$HOUSEHOLD_MEMBER_1_EMAIL" ]] && break
+    warn "that's the first Member's address"
+  done
+  invite_member prod "$AWS_PROFILE_PROD" "$PROD_USER_POOL_ID" "$HOUSEHOLD_MEMBER_1_EMAIL"
+  invite_member prod "$AWS_PROFILE_PROD" "$PROD_USER_POOL_ID" "$HOUSEHOLD_MEMBER_2_EMAIL"
+fi
+pause
+
+}
+
 usage() {
-  printf 'usage: %s [aws|github]\n' "$0" >&2
+  printf 'usage: %s [aws|github|members]\n' "$0" >&2
 }
 
 run_wizard() {
 
 local part="${1:-all}"
 case "$part" in
-  all) TOTAL_STAGES=$((AWS_STAGES + GITHUB_STAGES)) ;;
+  all) TOTAL_STAGES=$((AWS_STAGES + GITHUB_STAGES + MEMBERS_STAGES)) ;;
   aws) TOTAL_STAGES=$AWS_STAGES ;;
   github) TOTAL_STAGES=$GITHUB_STAGES ;;
+  members) TOTAL_STAGES=$MEMBERS_STAGES ;;
   *) usage; exit 2 ;;
 esac
 
@@ -721,8 +891,9 @@ cd "$(dirname "$0")/.."
 
 banner "Recipe Manager · one-time setup ($part)"
 
-if [[ "$part" != github ]]; then aws_stages; fi
-if [[ "$part" != aws ]]; then github_stages; fi
+if [[ "$part" == all || "$part" == aws ]]; then aws_stages; fi
+if [[ "$part" == all || "$part" == github ]]; then github_stages; fi
+if [[ "$part" == all || "$part" == members ]]; then members_stages; fi
 
 finish
 if [[ "$part" == aws ]]; then
@@ -730,6 +901,11 @@ if [[ "$part" == aws ]]; then
   say "  dev deploy role ARN    ${DEV_DEPLOY_ROLE_ARN:-(missing)}"
   say "  prod deploy role ARN   ${PROD_DEPLOY_ROLE_ARN:-(missing)}"
   say "  Terraform state bucket ${TF_STATE_BUCKET:-(missing)} ($REGION, prod account)"
+elif [[ "$part" == members ]]; then
+  say "${BOLD}Next:${RESET}"
+  say "  • Merging to main deploys dev, smoke tests it as the test Member, then waits"
+  say "    for your approval to deploy prod."
+  [[ -z "${PROD_USER_POOL_ID:-}" ]] && say "  • After the first prod deploy:  scripts/setup-wizard.sh members"
 else
   say "${BOLD}Next:${RESET}"
   say "  • Dependabot opens its first pull requests once .github/dependabot.yml is on main;"

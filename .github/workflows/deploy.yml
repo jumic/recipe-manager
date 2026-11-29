@@ -1,0 +1,111 @@
+name: Deploy
+
+# Every merge to main: synthesise once, deploy dev, smoke test dev, then deploy
+# the same cloud assembly to prod once the maintainer approves the prod
+# Environment. Each account's deploy role trusts only its own Environment
+# (infra/cdk/lib/bootstrap-stack.ts).
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Builds the web app and bundles the API Lambda. Without account IDs the
+      # assembly is account-agnostic, so the public artifact contains none (ADR-0008).
+      - name: cdk synth
+        run: pnpm synth
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloud-assembly
+          path: infra/cdk/cdk.out
+          # As long as GitHub lets the prod approval wait.
+          retention-days: 30
+          if-no-files-found: error
+
+  deploy-dev:
+    name: Deploy dev
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: dev
+      url: ${{ steps.deploy.outputs.app-url }}
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: deploy
+        uses: ./.github/actions/deploy-app
+        with:
+          stage: dev
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          account-id: ${{ vars.AWS_ACCOUNT_ID }}
+          region: ${{ vars.AWS_REGION }}
+
+      - name: Install Chromium
+        run: pnpm --filter @recipe-manager/e2e exec playwright install --with-deps chromium
+
+      # The test Member is created by  scripts/setup-wizard.sh members.
+      - name: Smoke test dev
+        env:
+          APP_URL: ${{ steps.deploy.outputs.app-url }}
+          SMOKE_TEST_MEMBER_EMAIL: ${{ secrets.SMOKE_TEST_MEMBER_EMAIL }}
+          SMOKE_TEST_MEMBER_PASSWORD: ${{ secrets.SMOKE_TEST_MEMBER_PASSWORD }}
+        run: pnpm --filter @recipe-manager/e2e smoke
+
+  deploy-prod:
+    name: Deploy prod
+    needs: deploy-dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Waits here for the maintainer's approval (infra/github/environments.tf).
+    environment:
+      name: prod
+      url: ${{ steps.deploy.outputs.app-url }}
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: deploy
+        uses: ./.github/actions/deploy-app
+        with:
+          stage: prod
+          role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          account-id: ${{ vars.AWS_ACCOUNT_ID }}
+          region: ${{ vars.AWS_REGION }}
