@@ -26,3 +26,8 @@ cdk.out/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Local setup values (account IDs, alarm e-mail; see ADR-0008)
+.env
+.env.*
+!.env.example
