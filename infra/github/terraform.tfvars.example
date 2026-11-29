@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (gitignored, ADR-0008); scripts/setup-wizard.sh fills it in.
+
+# DeployRoleArn outputs of the RecipeManagerBootstrap-dev / -prod stacks.
+deploy_role_arns = {
+  dev  = "arn:aws:iam::<dev account ID>:role/recipe-manager-github-deploy"
+  prod = "arn:aws:iam::<prod account ID>:role/recipe-manager-github-deploy"
+}
+
+# Client ID (starts with "Iv") of the GitHub App that auto-merges Dependabot PRs.
+automerge_app_client_id = "<client ID>"

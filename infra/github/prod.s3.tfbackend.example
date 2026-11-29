@@ -1,2 +1,3 @@
-bucket = "<state bucket in the prod account>"
-region = "<region>"
+bucket  = "<state bucket in the prod account>"
+region  = "<region>"
+profile = "<AWS CLI profile for the prod account>"

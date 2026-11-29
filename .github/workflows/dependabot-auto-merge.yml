@@ -1,0 +1,58 @@
+name: Dependabot auto-merge
+
+# Enables squash auto-merge on Dependabot pull requests, so they merge once the
+# required checks pass. @angular/* major updates are left for a human.
+#
+# Auto-merge is enabled with a GitHub App token rather than GITHUB_TOKEN:
+# GitHub doesn't run workflows for pushes made with GITHUB_TOKEN, and the merge
+# commit on main has to trigger the deploy. The App's client ID and private key
+# are Dependabot secrets (see infra/github/dependabot.tf).
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  auto-merge:
+    name: Enable auto-merge
+    if: >-
+      github.repository == 'jumic/recipe-manager' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      # Angular majors come grouped as `angular-major` (.github/dependabot.yml);
+      # security updates aren't grouped, so an ungrouped one is checked by name.
+      - id: decide
+        env:
+          GROUP: ${{ steps.metadata.outputs.dependency-group }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          DEPENDENCIES: ${{ steps.metadata.outputs.dependency-names }}
+        run: |
+          if [[ "$GROUP" == "angular-major" ]] ||
+            [[ -z "$GROUP" && "$UPDATE_TYPE" == "version-update:semver-major" && "$DEPENDENCIES" =~ (^|,)[[:space:]]*@angular/ ]]; then
+            echo "Angular major update ($DEPENDENCIES): leaving the merge to a human."
+            echo "merge=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "merge=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - id: app-token
+        if: steps.decide.outputs.merge == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+
+      - if: steps.decide.outputs.merge == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"

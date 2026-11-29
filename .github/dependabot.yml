@@ -1,0 +1,47 @@
+# Version updates, merged automatically by .github/workflows/dependabot-auto-merge.yml
+# except @angular/* majors. `labels: []` stops Dependabot from creating its own
+# labels: the label list is owned by infra/github.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(deps)
+    labels: []
+    groups:
+      # Listed first: a dependency goes to the first group it matches.
+      angular-major:
+        patterns: ['@angular/*']
+        update-types: [major]
+      npm:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(deps)
+    labels: []
+    groups:
+      github-actions:
+        patterns: ['*']
+
+  - package-ecosystem: terraform
+    directory: /infra/github
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(deps)
+    labels: []
+    groups:
+      terraform:
+        patterns: ['*']
