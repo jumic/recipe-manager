@@ -9,6 +9,7 @@
   "scripts": {
     "prepare": "simple-git-hooks",
     "lint": "eslint .",
+    "lint:workflows": "scripts/lint-workflows.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",

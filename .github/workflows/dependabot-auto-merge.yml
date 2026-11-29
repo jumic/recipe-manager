@@ -18,7 +18,11 @@ permissions:
 jobs:
   auto-merge:
     name: Enable auto-merge
-    if: >-
+    # The author check is what makes this a Dependabot pull request; zizmor
+    # flags `github.actor` as spoofable on its own. The actor check only skips
+    # runs a human triggered (e.g. a push to the branch), which get no
+    # Dependabot secrets for the App token.
+    if: >- # zizmor: ignore[bot-conditions]
       github.repository == 'jumic/recipe-manager' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
       github.actor == 'dependabot[bot]'
@@ -50,6 +54,11 @@ jobs:
         with:
           client-id: ${{ secrets.AUTOMERGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.AUTOMERGE_APP_PRIVATE_KEY }}
+          # What merging needs, and no more than the App was granted
+          # (scripts/setup-wizard.sh): workflows for updates of .github/workflows.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
 
       - if: steps.decide.outputs.merge == 'true'
         env:
