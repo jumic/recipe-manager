@@ -1,0 +1,14 @@
+# zizmor runs with the pedantic persona (scripts/lint-workflows.sh), so that a
+# SHA pin without a version comment fails too (an online audit: it needs a
+# GitHub token).
+rules:
+  # Dependabot waits 3 days before proposing an update (.github/dependabot.yml);
+  # zizmor's default asks for 7.
+  dependabot-cooldown:
+    config:
+      days: 3
+  # Pedantic audits that only add noise here.
+  concurrency-limits:
+    disable: true
+  undocumented-permissions:
+    disable: true
