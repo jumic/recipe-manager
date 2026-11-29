@@ -30,6 +30,11 @@ for (const stage of ['dev', 'prod'] as const) {
     useExistingGithubOidcProvider: existingGithubOidcProvider[stage],
     env: { account: accounts[stage], region: REGION },
   });
-}
 
-new RecipeManagerStack(app, 'RecipeManager');
+  // Deployed by .github/workflows/deploy.yml from an account-agnostic cloud
+  // assembly; the deploy role's credentials decide the account.
+  new RecipeManagerStack(app, `RecipeManager-${stage}`, {
+    stage,
+    env: { account: accounts[stage], region: REGION },
+  });
+}

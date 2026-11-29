@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - infra/cdk
+  - e2e
 
 catalog:
   '@types/node': ^26.6.11

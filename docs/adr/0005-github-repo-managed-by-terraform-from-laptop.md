@@ -4,4 +4,7 @@ Repository settings (squash-only merges, branch protection, Dependabot and secur
 
 We avoided a CI-driven apply because it needs a long-lived token with admin rights on the very repo whose workflows could then change it. The state sits in the prod account because no separate tooling account exists and prod is the account with the longest-lived resources.
 
-The one exception is the auto-merge GitHub App's private key: the App is created by hand (GitHub offers no API for it) and its key is set with `gh secret set --app dependabot`, so it never enters Terraform state.
+Secrets are the exception, so they never enter Terraform state:
+
+- the auto-merge GitHub App's private key: the App is created by hand (GitHub offers no API for it) and its key is set with `gh secret set --app dependabot`;
+- the test Member's e-mail and password, set as `dev` Environment secrets by `scripts/setup-wizard.sh members`, which also generates the password.
