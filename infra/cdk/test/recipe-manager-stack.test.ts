@@ -118,6 +118,8 @@ describe('RecipeManagerStack', () => {
   it('signs the web app in with Authorization Code + PKCE and 30-day refresh tokens', () => {
     template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
       GenerateSecret: false,
+      // No SDK sign-in flows: passwords are entered on managed login only.
+      ExplicitAuthFlows: ['ALLOW_REFRESH_TOKEN_AUTH'],
       AllowedOAuthFlowsUserPoolClient: true,
       AllowedOAuthFlows: ['code'],
       AllowedOAuthScopes: Match.arrayWith(['openid', 'email']),

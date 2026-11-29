@@ -208,7 +208,7 @@ finish() {
 #           Dependabot pull requests, sets its private key, and applies
 #           infra/github with Terraform.
 #   members deploys RecipeManager-dev if it isn't yet, adds the Members to Cognito
-#           (dev: you and the smoke-test Member; prod: the household's two) and
+#           (dev: you and the test Member; prod: the household's two) and
 #           stores the test Member's credentials as dev Environment secrets.
 #           Re-run it after the first prod deploy to add the prod Members.
 #
@@ -793,7 +793,11 @@ while ! gh auth status >/dev/null 2>&1; do
   say "The GitHub CLI isn't signed in, so starting  gh auth login …"
   gh auth login --scopes repo || true
 done
-printf '  %s✓%s GitHub CLI\n' "$GREEN" "$RESET"
+if [[ "$(gh api user --jq .login)" != "${GITHUB_REPOSITORY%%/*}" ]]; then
+  warn "gh is signed in as $(gh api user --jq .login), not ${GITHUB_REPOSITORY%%/*}: switch with  gh auth switch"
+  exit 1
+fi
+printf '  %s✓%s GitHub CLI signed in as %s\n' "$GREEN" "$RESET" "${GITHUB_REPOSITORY%%/*}"
 pause
 
 stage "Dev account: app stack"

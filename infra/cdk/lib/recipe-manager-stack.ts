@@ -127,7 +127,9 @@ export class RecipeManagerStack extends Stack {
     const webClient = userPool.addClient('WebClient', {
       // A public client: the SPA signs in with Authorization Code + PKCE.
       generateSecret: false,
-      authFlows: {},
+      // Members sign in on managed login only; the SPA just refreshes tokens.
+      // An empty object would leave Cognito's defaults (SRP, custom auth) on.
+      authFlows: { userSrp: false },
       oAuth: {
         flows: { authorizationCodeGrant: true },
         scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],

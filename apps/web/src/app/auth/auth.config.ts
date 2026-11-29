@@ -1,15 +1,21 @@
 import { HttpClient } from '@angular/common/http';
-import { type EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
+import {
+  type EnvironmentProviders,
+  inject,
+  makeEnvironmentProviders,
+  provideAppInitializer,
+} from '@angular/core';
 import {
   AbstractSecurityStorage,
   DefaultLocalStorageService,
+  OidcSecurityService,
   type OpenIdConfiguration,
   provideAuth,
   StsConfigHttpLoader,
   StsConfigLoader,
-  withAppInitializerAuthCheck,
 } from 'angular-auth-oidc-client';
 import { map } from 'rxjs';
+import { restoreSession } from './restore-session';
 
 /** `/config.json`, written by the CDK on every deploy (infra/cdk/lib/recipe-manager-stack.ts). */
 interface DeployedConfig {
@@ -54,23 +60,23 @@ function toOpenIdConfiguration(config: DeployedConfig, appUrl: string): OpenIdCo
 /** Member sign-in through Cognito's managed login, configured from `/config.json`. */
 export function provideMemberAuth(): EnvironmentProviders {
   return makeEnvironmentProviders([
-    provideAuth(
-      {
-        loader: {
-          provide: StsConfigLoader,
-          useFactory: (http: HttpClient) =>
-            new StsConfigHttpLoader(
-              http
-                .get<DeployedConfig>('/config.json')
-                .pipe(map((config) => toOpenIdConfiguration(config, `${window.location.origin}/`))),
-            ),
-          deps: [HttpClient],
-        },
+    provideAuth({
+      loader: {
+        provide: StsConfigLoader,
+        useFactory: (http: HttpClient) =>
+          new StsConfigHttpLoader(
+            http
+              .get<DeployedConfig>('/config.json')
+              .pipe(map((config) => toOpenIdConfiguration(config, `${window.location.origin}/`))),
+          ),
+        deps: [HttpClient],
       },
-      withAppInitializerAuthCheck(),
-    ),
+    }),
     // The library's default, sessionStorage, would sign Members out with every
     // closed tab; localStorage keeps the 30-day refresh token across them.
     { provide: AbstractSecurityStorage, useClass: DefaultLocalStorageService },
+    // Instead of the library's withAppInitializerAuthCheck(), which never uses
+    // the refresh token and so signs Members out once the ID token expires.
+    provideAppInitializer(() => restoreSession(inject(OidcSecurityService))),
   ]);
 }

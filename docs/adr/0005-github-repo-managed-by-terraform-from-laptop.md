@@ -7,4 +7,4 @@ We avoided a CI-driven apply because it needs a long-lived token with admin righ
 Secrets are the exception, so they never enter Terraform state:
 
 - the auto-merge GitHub App's private key: the App is created by hand (GitHub offers no API for it) and its key is set with `gh secret set --app dependabot`;
-- the smoke-test Member's e-mail and password, set as `dev` Environment secrets by `scripts/setup-wizard.sh members`, which also generates the password.
+- the test Member's e-mail and password, set as `dev` Environment secrets by `scripts/setup-wizard.sh members`, which also generates the password.
