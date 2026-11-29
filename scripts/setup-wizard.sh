@@ -199,16 +199,26 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 #
-# AWS part of the one-time setup (ADR-0005): signs in to the dev and prod
-# accounts through IAM Identity Center, runs `cdk bootstrap` in both, deploys
-# the RecipeManagerBootstrap stacks and prints what the GitHub part needs.
+# One-time setup from the maintainer's laptop (ADR-0005), in two parts:
 #
-#   scripts/setup-wizard.sh
+#   aws     signs in to the dev and prod accounts through IAM Identity Center,
+#           runs `cdk bootstrap` in both and deploys the RecipeManagerBootstrap
+#           stacks (deploy roles, budget, alarm topic, Terraform state bucket).
+#   github  makes the repository public, creates the GitHub App that merges
+#           Dependabot pull requests, sets its private key, and applies
+#           infra/github with Terraform.
+#
+#   scripts/setup-wizard.sh            # both parts
+#   scripts/setup-wizard.sh aws        # only the AWS part
+#   scripts/setup-wizard.sh github     # only the GitHub part (needs the AWS part's values)
 #
 # Values are kept in the gitignored .env at the repo root, so a re-run offers
 # them as defaults. Account IDs and the alarm e-mail never go into git (ADR-0008).
 
 REGION="eu-central-1"
+GITHUB_REPOSITORY="jumic/recipe-manager"
+AWS_STAGES=10
+GITHUB_STAGES=7
 STACK_PREFIX="RecipeManagerBootstrap"
 GITHUB_OIDC_HOST="token.actions.githubusercontent.com"
 # "create": the bootstrap stack owns the account's GitHub OIDC provider.
@@ -382,13 +392,51 @@ await_subscription() {
   done
 }
 
-run_wizard() {
+# ── GitHub part ───────────────────────────────────────────────────────────
 
-TOTAL_STAGES=10
+TF_DIR="infra/github"
+AUTOMERGE_APP_NAME_SUGGESTION="recipe-manager-automerge"
 
-cd "$(dirname "$0")/.."
+# require_env KEY… loads KEYs the AWS part saved in .env into the environment,
+# and stops with a hint when one is missing.
+require_env() {
+  local key value missing=()
+  for key in "$@"; do
+    if [[ -n "${!key:-}" ]]; then continue; fi
+    if value=$(_existing "$key") && [[ -n "$value" ]]; then
+      printf -v "$key" '%s' "$value"
+    else
+      missing+=("$key")
+    fi
+  done
+  if (( ${#missing[@]} )); then
+    warn "missing in $ENV_FILE: ${missing[*]}"
+    say "Run the AWS part first:  scripts/setup-wizard.sh aws"
+    exit 1
+  fi
+}
 
-banner "Recipe Manager · AWS setup"
+# terraform_is_recent checks for Terraform ≥ 1.11 (native S3 state locking).
+terraform_is_recent() {
+  local version major minor
+  version=$(terraform version 2>/dev/null | head -n1 | sed -E 's/^Terraform v([0-9]+)\.([0-9]+).*/\1 \2/')
+  read -r major minor <<<"$version"
+  [[ "$major" =~ ^[0-9]+$ && "$minor" =~ ^[0-9]+$ ]] || return 1
+  (( major > 1 || (major == 1 && minor >= 11) ))
+}
+
+# tf ARGS… runs Terraform in infra/github with the GitHub CLI's token.
+tf() {
+  GITHUB_TOKEN="$(gh auth token)" terraform -chdir="$TF_DIR" "$@"
+}
+
+# dependabot_secret_exists NAME: whether the repository has that Dependabot secret.
+dependabot_secret_exists() {
+  gh secret list --app dependabot --repo "$GITHUB_REPOSITORY" --json name --jq '.[].name' 2>/dev/null \
+    | grep -qxF -- "$1"
+}
+
+aws_stages() {
 
 stage "Tools"
 say "Checking the tools this wizard needs…"
@@ -460,17 +508,234 @@ for key in DEV_DEPLOY_ROLE_ARN PROD_DEPLOY_ROLE_ARN TF_STATE_BUCKET; do
     SKIPPED+=("$key: deploy the bootstrap stacks, then re-run the wizard")
   fi
 done
-if [[ -n "$TF_STATE_BUCKET" ]]; then
-  printf 'bucket = "%s"\nregion = "%s"\n' "$TF_STATE_BUCKET" "$REGION" > infra/github/prod.s3.tfbackend
-  printf '  %s✓ wrote%s infra/github/prod.s3.tfbackend (gitignored)\n' "$GREEN" "$RESET"
+pause
+
+}
+
+github_stages() {
+
+stage "GitHub: tools and sign-ins"
+say "Checking the tools this part needs…"
+for tool in gh terraform aws; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    warn "$tool is missing: install it and re-run the wizard"
+    exit 1
+  fi
+  printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$tool"
+done
+if ! terraform_is_recent; then
+  warn "Terraform $(terraform version | head -n1) is too old: infra/github needs 1.11 or later"
+  exit 1
+fi
+printf '  %s✓%s Terraform ≥ 1.11\n' "$GREEN" "$RESET"
+require_env AWS_PROFILE_PROD DEV_DEPLOY_ROLE_ARN PROD_DEPLOY_ROLE_ARN TF_STATE_BUCKET
+printf '  %s✓%s deploy role ARNs and state bucket from %s\n' "$GREEN" "$RESET" "$ENV_FILE"
+while ! gh auth status >/dev/null 2>&1; do
+  say "The GitHub CLI isn't signed in, so starting  gh auth login …"
+  gh auth login --scopes repo || true
+done
+if [[ "$(gh api user --jq .login)" != "${GITHUB_REPOSITORY%%/*}" ]]; then
+  warn "gh is signed in as $(gh api user --jq .login), not ${GITHUB_REPOSITORY%%/*}: switch with  gh auth switch"
+  exit 1
+fi
+printf '  %s✓%s GitHub CLI signed in as %s\n' "$GREEN" "$RESET" "${GITHUB_REPOSITORY%%/*}"
+if ! caller_account "$AWS_PROFILE_PROD" >/dev/null; then
+  say "The Terraform state lives in the prod account, so signing in to $AWS_PROFILE_PROD…"
+  aws sso login --profile "$AWS_PROFILE_PROD"
+fi
+printf '  %s✓%s AWS profile %s (Terraform state)\n' "$GREEN" "$RESET" "$AWS_PROFILE_PROD"
+pause
+
+stage "Make the repository public"
+visibility=$(gh repo view "$GITHUB_REPOSITORY" --json visibility --jq .visibility)
+if [[ "$visibility" == "PUBLIC" ]]; then
+  printf '  %s✓%s %s is already public\n' "$GREEN" "$RESET" "$GITHUB_REPOSITORY"
+  pause
+else
+  say "Rulesets, auto-merge, secret scanning and CodeQL are free only for public"
+  say "repositories on a personal account (ADR-0008), so $GITHUB_REPOSITORY goes public."
+  warn "Everything in the repository and its history becomes visible to anyone."
+  note "Account IDs, role ARNs and the alarm e-mail live only in the gitignored .env,"
+  note "terraform.tfvars and prod.s3.tfbackend. Check with:  git log --all -p | grep -E '[0-9]{12}'"
+  printf '\n'
+  if confirm "Make $GITHUB_REPOSITORY public now?"; then
+    gh repo edit "$GITHUB_REPOSITORY" --visibility public --accept-visibility-change-consequences
+    printf '  %s✓%s %s is public\n' "$GREEN" "$RESET" "$GITHUB_REPOSITORY"
+    pause
+  else
+    warn "Terraform makes it public on apply anyway; stopping here so you can decide."
+    exit 1
+  fi
+fi
+
+stage "Create the auto-merge GitHub App"
+say "A GitHub App enables auto-merge on Dependabot pull requests. Its token, unlike"
+say "GITHUB_TOKEN, lets the merge commit on main trigger the deploy workflow."
+note "GitHub has no API for creating Apps, so this is done in the browser."
+printf '\n'
+if [[ -n "$(_existing AUTOMERGE_APP_CLIENT_ID || true)" ]] && ! confirm "An App is already saved in $ENV_FILE. Create a new one?"; then
+  AUTOMERGE_APP_CLIENT_ID=$(_existing AUTOMERGE_APP_CLIENT_ID)
+  AUTOMERGE_APP_SLUG=$(_existing AUTOMERGE_APP_SLUG || true)
+  printf '  %s✓%s keeping the App %s (%s)\n' "$GREEN" "$RESET" "${AUTOMERGE_APP_SLUG:-?}" "$AUTOMERGE_APP_CLIENT_ID"
+else
+  open_url "https://github.com/settings/apps/new?name=$AUTOMERGE_APP_NAME_SUGGESTION&description=Enables+auto-merge+on+Dependabot+pull+requests+in+$GITHUB_REPOSITORY&url=https://github.com/$GITHUB_REPOSITORY&public=false&webhook_active=false&contents=write&pull_requests=write&workflows=write"
+  say "The form is pre-filled. Check it, and fix anything that isn't:"
+  step "GitHub App name: $AUTOMERGE_APP_NAME_SUGGESTION (must be unique on GitHub; add a suffix if it's taken)"
+  step "Homepage URL: https://github.com/$GITHUB_REPOSITORY"
+  step "Webhook: 'Active' unticked"
+  step "Repository permissions: Contents → Read and write, Pull requests → Read and write,"
+  step "  Workflows → Read and write (Dependabot updates of .github/workflows need it to merge)"
+  step "Where can this GitHub App be installed?: Only on this account"
+  step "Click 'Create GitHub App'"
+  pause "Created? Press Enter"
+  printf '\n'
+  say "On the App's 'General' page that opens next:"
+  step "copy the 'Client ID' (starts with Iv; not the numeric App ID)"
+  while true; do
+    ask AUTOMERGE_APP_CLIENT_ID "Client ID:"
+    [[ "$AUTOMERGE_APP_CLIENT_ID" =~ ^Iv[0-9A-Za-z.]+$ ]] && break
+    warn "a client ID starts with Iv, e.g. Iv23li…"
+  done
+  write_env AUTOMERGE_APP_CLIENT_ID "$AUTOMERGE_APP_CLIENT_ID"
+  step "the App's URL is https://github.com/settings/apps/<slug>: copy the <slug>"
+  while true; do
+    ask AUTOMERGE_APP_SLUG "App slug:"
+    [[ "$AUTOMERGE_APP_SLUG" =~ ^[a-z0-9-]+$ ]] && break
+    warn "the slug is lower-case letters, digits and hyphens"
+  done
+  write_env AUTOMERGE_APP_SLUG "$AUTOMERGE_APP_SLUG"
 fi
 pause
 
+stage "Set the App's private key"
+say "The workflow signs in as the App with its private key, a Dependabot secret that"
+say "is set here with gh and never enters Terraform state (ADR-0005)."
+printf '\n'
+if dependabot_secret_exists AUTOMERGE_APP_PRIVATE_KEY && ! confirm "AUTOMERGE_APP_PRIVATE_KEY is already set. Replace it?"; then
+  printf '  %s✓%s keeping the existing private key\n' "$GREEN" "$RESET"
+else
+  open_url "https://github.com/settings/apps/${AUTOMERGE_APP_SLUG:-}"
+  step "scroll to 'Private keys' and click 'Generate a private key'"
+  step "your browser downloads a file ending in .private-key.pem"
+  pause "Downloaded? Press Enter"
+  key_file=$(ls -t "$HOME"/Downloads/*.private-key.pem 2>/dev/null | head -n1 || true)
+  if [[ -z "$key_file" ]] || ! confirm "Use $key_file?"; then
+    while true; do
+      ask key_file "Path to the .pem file:" || exit 1
+      key_file="${key_file/#\~/$HOME}"
+      [[ -f "$key_file" ]] && grep -q "PRIVATE KEY" "$key_file" && break
+      warn "that isn't a private key file, try again"
+    done
+  fi
+  gh secret set AUTOMERGE_APP_PRIVATE_KEY --app dependabot --repo "$GITHUB_REPOSITORY" < "$key_file"
+  WRITTEN_SECRET+=("AUTOMERGE_APP_PRIVATE_KEY (Dependabot)")
+  printf '  %s✓ set%s Dependabot secret AUTOMERGE_APP_PRIVATE_KEY\n' "$GREEN" "$RESET"
+  if confirm "Delete $key_file now? (GitHub keeps no copy; generate a new key if you need one)"; then
+    rm -f "$key_file"
+    printf '  %s✓%s deleted %s\n' "$GREEN" "$RESET" "$key_file"
+  else
+    SKIPPED+=("delete the App private key $key_file or store it safely")
+  fi
+fi
+pause
+
+stage "Install the App on the repository"
+if [[ -n "${AUTOMERGE_APP_SLUG:-}" ]]; then
+  open_url "https://github.com/apps/$AUTOMERGE_APP_SLUG/installations/new"
+else
+  open_url "https://github.com/settings/apps"
+  step "open the auto-merge App, then 'Install App' in the sidebar"
+fi
+step "click 'Install' next to ${GITHUB_REPOSITORY%%/*}"
+step "choose 'Only select repositories' and pick ${GITHUB_REPOSITORY#*/}"
+step "check the permissions (contents, pull requests and workflows: read and write) and click 'Install'"
+note "Already installed? GitHub shows its configuration instead: make sure only"
+note "${GITHUB_REPOSITORY#*/} is selected."
+pause "Installed? Press Enter"
+
+stage "Terraform inputs"
+say "Writing the inputs of infra/github; both files are gitignored (ADR-0008)."
+printf '\n'
+cat > "$TF_DIR/terraform.tfvars" <<EOF
+# Written by scripts/setup-wizard.sh; see terraform.tfvars.example.
+deploy_role_arns = {
+  dev  = "$DEV_DEPLOY_ROLE_ARN"
+  prod = "$PROD_DEPLOY_ROLE_ARN"
+}
+
+automerge_app_client_id = "$AUTOMERGE_APP_CLIENT_ID"
+EOF
+printf '  %s✓ wrote%s %s/terraform.tfvars\n' "$GREEN" "$RESET" "$TF_DIR"
+printf 'bucket  = "%s"\nregion  = "%s"\nprofile = "%s"\n' "$TF_STATE_BUCKET" "$REGION" "$AWS_PROFILE_PROD" \
+  > "$TF_DIR/prod.s3.tfbackend"
+printf '  %s✓ wrote%s %s/prod.s3.tfbackend\n' "$GREEN" "$RESET" "$TF_DIR"
+note "  state: s3://$TF_STATE_BUCKET/github/terraform.tfstate via profile $AWS_PROFILE_PROD"
+pause
+
+stage "Apply infra/github"
+say "Terraform imports the existing repository and then configures it: merge"
+say "settings, the main ruleset, labels (all others are deleted), security"
+say "features, the Actions policy, the dev/prod Environments and the App's client ID."
+printf '\n'
+tf init -input=false -reconfigure -backend-config=prod.s3.tfbackend
+plan_dir=$(mktemp -d)
+tf plan -input=false -out="$plan_dir/github.tfplan"
+printf '\n'
+if confirm "Apply this plan?"; then
+  tf apply -input=false "$plan_dir/github.tfplan"
+  rm -rf "$plan_dir"
+  printf '\n'
+  say "Checking that a fresh plan finds nothing left to change…"
+  rc=0
+  tf plan -input=false -detailed-exitcode >/dev/null || rc=$?
+  case "$rc" in
+    0) printf '  %s✓%s terraform plan: no changes\n' "$GREEN" "$RESET" ;;
+    2) warn "terraform plan still shows changes: run  terraform -chdir=$TF_DIR plan  to see them"
+       SKIPPED+=("resolve the remaining terraform plan changes in $TF_DIR") ;;
+    *) warn "terraform plan failed"
+       SKIPPED+=("re-run terraform -chdir=$TF_DIR plan") ;;
+  esac
+else
+  rm -rf "$plan_dir"
+  SKIPPED+=("terraform -chdir=$TF_DIR apply")
+fi
+pause
+
+}
+
+usage() {
+  printf 'usage: %s [aws|github]\n' "$0" >&2
+}
+
+run_wizard() {
+
+local part="${1:-all}"
+case "$part" in
+  all) TOTAL_STAGES=$((AWS_STAGES + GITHUB_STAGES)) ;;
+  aws) TOTAL_STAGES=$AWS_STAGES ;;
+  github) TOTAL_STAGES=$GITHUB_STAGES ;;
+  *) usage; exit 2 ;;
+esac
+
+cd "$(dirname "$0")/.."
+
+banner "Recipe Manager · one-time setup ($part)"
+
+if [[ "$part" != github ]]; then aws_stages; fi
+if [[ "$part" != aws ]]; then github_stages; fi
+
 finish
-say "${BOLD}For the GitHub part of the setup:${RESET}"
-say "  dev deploy role ARN    ${DEV_DEPLOY_ROLE_ARN:-(missing)}"
-say "  prod deploy role ARN   ${PROD_DEPLOY_ROLE_ARN:-(missing)}"
-say "  Terraform state bucket ${TF_STATE_BUCKET:-(missing)} ($REGION, prod account)"
+if [[ "$part" == aws ]]; then
+  say "${BOLD}For the GitHub part of the setup${RESET} (scripts/setup-wizard.sh github):"
+  say "  dev deploy role ARN    ${DEV_DEPLOY_ROLE_ARN:-(missing)}"
+  say "  prod deploy role ARN   ${PROD_DEPLOY_ROLE_ARN:-(missing)}"
+  say "  Terraform state bucket ${TF_STATE_BUCKET:-(missing)} ($REGION, prod account)"
+else
+  say "${BOLD}Next:${RESET}"
+  say "  • Dependabot opens its first pull requests once .github/dependabot.yml is on main;"
+  say "    they merge by themselves when CI is green, except @angular/* majors."
+  say "  • Drift check any time:  terraform -chdir=$TF_DIR plan"
+fi
 printf '\n'
 }
 
