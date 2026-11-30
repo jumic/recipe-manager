@@ -1,0 +1,29 @@
+{
+  "app": {
+    "title": "Recipe Manager"
+  },
+  "common": {
+    "loading": "Wird geladen …"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "recipes": "Rezepte",
+    "import": "Importieren",
+    "settings": "Einstellungen"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "signedInAs": "Angemeldet als",
+    "memberUnknown": "Konnte nicht herausfinden, wer angemeldet ist. Bitte lade die Seite neu.",
+    "signOut": "Abmelden",
+    "uiLanguage": "Sprache der App"
+  },
+  "recipes": {
+    "title": "Rezepte",
+    "empty": "Noch keine Rezepte."
+  },
+  "import": {
+    "title": "Rezept importieren",
+    "comingSoon": "Bald kannst du hier ein Rezept über seine Quell-URL importieren und es vor dem Speichern prüfen."
+  }
+}

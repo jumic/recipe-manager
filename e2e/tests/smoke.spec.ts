@@ -9,7 +9,10 @@ function testMember() {
   return { email, password };
 }
 
-test('a Member signs in through managed login and sees their e-mail', async ({ page, baseURL }) => {
+test('a Member signs in through managed login and sees their e-mail in Settings', async ({
+  page,
+  baseURL,
+}) => {
   const member = testMember();
 
   await page.goto('/');
@@ -25,6 +28,7 @@ test('a Member signs in through managed login and sees their e-mail', async ({ p
   await page.getByRole('button', { name: /^(sign in|continue)$/i }).click();
 
   await page.waitForURL((url) => url.origin === new URL(baseURL!).origin);
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByTestId('member-email')).toHaveText(member.email);
 });
 

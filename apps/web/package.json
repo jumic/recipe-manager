@@ -12,12 +12,15 @@
     "test": "ng test --watch=false"
   },
   "dependencies": {
+    "@angular/cdk": "^22.3.0",
     "@angular/common": "^22.3.0",
     "@angular/compiler": "^22.3.0",
     "@angular/core": "^22.3.0",
     "@angular/forms": "^22.3.0",
+    "@angular/material": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@jsverse/transloco": "^8.4.0",
     "@recipe-manager/recipe-model": "workspace:*",
     "angular-auth-oidc-client": "^22.0.3",
     "rxjs": "~7.8.0",
@@ -27,6 +30,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@types/node": "catalog:",
     "jsdom": "^31.0.1",
     "typescript": "catalog:",
     "vitest": "catalog:"

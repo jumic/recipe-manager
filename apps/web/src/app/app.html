@@ -1,9 +1,18 @@
-<header>
-  <h1>{{ title }}</h1>
-  @if (signedIn()) {
-    <button type="button" (click)="signOut()">Sign out</button>
-  }
-</header>
-<main>
-  <router-outlet />
-</main>
+<ng-container *transloco="let t">
+  <mat-toolbar class="app-bar">
+    <h1>{{ t('app.title') }}</h1>
+  </mat-toolbar>
+
+  <nav [attr.aria-label]="t('nav.label')">
+    @for (destination of destinations; track destination.path) {
+      <a [routerLink]="destination.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <span class="indicator"><mat-icon [svgIcon]="destination.icon" /></span>
+        <span class="label">{{ t(destination.label) }}</span>
+      </a>
+    }
+  </nav>
+
+  <main>
+    <router-outlet />
+  </main>
+</ng-container>

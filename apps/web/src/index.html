@@ -4,8 +4,18 @@
     <meta charset="utf-8" />
     <title>Recipe Manager</title>
     <base href="/" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- The app bar's colour (--mat-sys-surface) in the browser's and system's chrome. -->
+    <meta name="theme-color" content="#f9faf3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121410" media="(prefers-color-scheme: dark)" />
+    <!-- Installable to the home screen; no service worker, so no offline support. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="favicon.ico" sizes="48x48" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Recipes" />
+    <meta name="mobile-web-app-capable" content="yes" />
   </head>
   <body>
     <app-root></app-root>

@@ -1,0 +1,29 @@
+{
+  "app": {
+    "title": "Recipe Manager"
+  },
+  "common": {
+    "loading": "Loading…"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "recipes": "Recipes",
+    "import": "Import",
+    "settings": "Settings"
+  },
+  "settings": {
+    "title": "Settings",
+    "signedInAs": "Signed in as",
+    "memberUnknown": "Couldn't find out who is signed in. Please reload the page.",
+    "signOut": "Sign out",
+    "uiLanguage": "UI Language"
+  },
+  "recipes": {
+    "title": "Recipes",
+    "empty": "No Recipes yet."
+  },
+  "import": {
+    "title": "Import a Recipe",
+    "comingSoon": "Soon you can Import a Recipe here from its Source URL, and check it before you save it."
+  }
+}
