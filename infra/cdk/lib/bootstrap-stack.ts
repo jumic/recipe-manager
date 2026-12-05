@@ -11,8 +11,14 @@ export type DeploymentStage = 'dev' | 'prod';
 export interface BootstrapStackProps extends StackProps {
   /** Which account this is; also the GitHub Environment allowed to deploy into it. */
   readonly stage: DeploymentStage;
-  /** `owner/name` of the GitHub repository whose workflows may deploy. */
-  readonly githubRepository: string;
+  /**
+   * Start of the OIDC `sub` claim of the repository whose workflows may deploy,
+   * e.g. `repo:owner@123/name@456`. With GitHub's immutable subject the owner
+   * and repository carry their numeric IDs, so a renamed or re-created
+   * repository of the same name can't deploy. Look it up with
+   * `gh api repos/OWNER/NAME/actions/oidc/customization/sub` (`sub_claim_prefix`).
+   */
+  readonly githubSubjectPrefix: string;
   /** Monthly cost budget in USD; an e-mail goes out before it is reached. */
   readonly monthlyBudgetUsd: number;
   /**
@@ -61,7 +67,7 @@ export class BootstrapStack extends Stack {
       assumedBy: new iam.WebIdentityPrincipal(githubProvider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-          [`${GITHUB_OIDC_HOST}:sub`]: `repo:${props.githubRepository}:environment:${props.stage}`,
+          [`${GITHUB_OIDC_HOST}:sub`]: `${props.githubSubjectPrefix}:environment:${props.stage}`,
         },
       }),
     });

@@ -12,3 +12,8 @@ rules:
     disable: true
   undocumented-permissions:
     disable: true
+  # Wants `uses: $/...` for actions in this repository, but actionlint (1.7.12)
+  # rejects that syntax as an action without a ref. Re-enable it and switch
+  # .github/workflows/deploy.yml to `$/` once actionlint supports it.
+  self-repository:
+    disable: true
