@@ -64,7 +64,7 @@ jobs:
           persist-credentials: false
 
       - id: deploy
-        uses: $/.github/actions/deploy-app
+        uses: ./.github/actions/deploy-app
         with:
           stage: dev
           role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -103,7 +103,7 @@ jobs:
           persist-credentials: false
 
       - id: deploy
-        uses: $/.github/actions/deploy-app
+        uses: ./.github/actions/deploy-app
         with:
           stage: prod
           role-arn: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
