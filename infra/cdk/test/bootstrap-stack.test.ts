@@ -6,7 +6,7 @@ import { BootstrapStack, type DeploymentStage } from '../lib/bootstrap-stack.ts'
 function synth(stage: DeploymentStage, useExistingGithubOidcProvider = false): Template {
   const stack = new BootstrapStack(new App(), `Bootstrap-${stage}`, {
     stage,
-    githubRepository: 'jumic/recipe-manager',
+    githubSubjectPrefix: 'repo:jumic@15660169/recipe-manager@1476023996',
     monthlyBudgetUsd: 10,
     useExistingGithubOidcProvider,
     env: { region: 'eu-central-1' },
@@ -29,7 +29,7 @@ describe('BootstrapStack', () => {
               Condition: {
                 StringEquals: {
                   'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-                  'token.actions.githubusercontent.com:sub': `repo:jumic/recipe-manager:environment:${stage}`,
+                  'token.actions.githubusercontent.com:sub': `repo:jumic@15660169/recipe-manager@1476023996:environment:${stage}`,
                 },
               },
             },

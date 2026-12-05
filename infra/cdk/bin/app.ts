@@ -3,7 +3,8 @@ import { BootstrapStack, type DeploymentStage } from '../lib/bootstrap-stack.ts'
 import { RecipeManagerStack } from '../lib/recipe-manager-stack.ts';
 
 const REGION = 'eu-central-1';
-const GITHUB_REPOSITORY = 'jumic/recipe-manager';
+// OIDC subject prefix of jumic/recipe-manager (immutable subject, see BootstrapStackProps).
+const GITHUB_SUBJECT_PREFIX = 'repo:jumic@15660169/recipe-manager@1476023996';
 const MONTHLY_BUDGET_USD = 10;
 
 // Account IDs come from the environment, never from committed files (ADR-0008).
@@ -25,7 +26,7 @@ const app = new App();
 for (const stage of ['dev', 'prod'] as const) {
   new BootstrapStack(app, `RecipeManagerBootstrap-${stage}`, {
     stage,
-    githubRepository: GITHUB_REPOSITORY,
+    githubSubjectPrefix: GITHUB_SUBJECT_PREFIX,
     monthlyBudgetUsd: MONTHLY_BUDGET_USD,
     useExistingGithubOidcProvider: existingGithubOidcProvider[stage],
     env: { account: accounts[stage], region: REGION },
