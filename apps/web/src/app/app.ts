@@ -1,37 +1,32 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterOutlet } from '@angular/router';
-import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { catchError, map, of, switchMap } from 'rxjs';
+import { MatIcon, MatIconRegistry } from '@angular/material/icon';
+import { MatToolbar } from '@angular/material/toolbar';
+import { DomSanitizer } from '@angular/platform-browser';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { TranslocoDirective } from '@jsverse/transloco';
+import { navIcons } from './nav-icons';
 
+/** The shell every screen lives in: app bar, navigation and the current page. */
 @Component({
-  imports: [RouterOutlet],
+  imports: [MatIcon, MatToolbar, RouterLink, RouterLinkActive, RouterOutlet, TranslocoDirective],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
-  private readonly oidc = inject(OidcSecurityService);
+  protected readonly destinations = [
+    { path: '/recipes', icon: 'recipes', label: 'nav.recipes' },
+    { path: '/import', icon: 'import', label: 'nav.import' },
+    { path: '/settings', icon: 'settings', label: 'nav.settings' },
+  ] as const;
 
-  protected readonly title = 'Recipe Manager';
-  protected readonly signedIn = toSignal(
-    this.oidc.isAuthenticated$.pipe(map((result) => result.isAuthenticated)),
-    { initialValue: false },
-  );
-
-  /**
-   * Revokes the refresh token, then ends the managed login session too. Not
-   * `logoffAndRevokeTokens()`: Cognito can't revoke access tokens, and that
-   * error would stop the sign-out halfway.
-   */
-  protected signOut(): void {
-    this.oidc
-      .revokeRefreshToken()
-      .pipe(
-        catchError(() => of(null)),
-        switchMap(() => this.oidc.logoff()),
-      )
-      .subscribe();
+  constructor() {
+    const registry = inject(MatIconRegistry);
+    const sanitizer = inject(DomSanitizer);
+    for (const [name, svg] of Object.entries(navIcons)) {
+      // Trusted: the icons are constants in this app's own source.
+      registry.addSvgIconLiteral(name, sanitizer.bypassSecurityTrustHtml(svg));
+    }
   }
 }
