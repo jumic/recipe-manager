@@ -19,7 +19,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/material": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
-    "@angular/router": "^22.3.0",
+    "@angular/router": "^22.3.2",
     "@jsverse/transloco": "^8.4.0",
     "@recipe-manager/recipe-model": "workspace:*",
     "angular-auth-oidc-client": "^22.0.3",
