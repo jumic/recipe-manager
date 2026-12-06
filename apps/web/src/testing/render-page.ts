@@ -17,7 +17,12 @@ import {
  */
 export async function renderPage<T>(
   page: Type<T>,
-  options: { uiLanguage: UiLanguage; providers?: (Provider | EnvironmentProviders)[] },
+  options: {
+    uiLanguage: UiLanguage;
+    providers?: (Provider | EnvironmentProviders)[];
+    /** Inputs to set before the first render, e.g. a route parameter. */
+    inputs?: Record<string, unknown>;
+  },
 ): Promise<ComponentFixture<T>> {
   TestBed.configureTestingModule({
     imports: [page],
@@ -26,8 +31,17 @@ export async function renderPage<T>(
   await TestBed.inject(ApplicationInitStatus).donePromise;
   await TestBed.inject(UiLanguageService).choose(options.uiLanguage);
   const fixture = TestBed.createComponent(page);
+  for (const [name, value] of Object.entries(options.inputs ?? {})) {
+    fixture.componentRef.setInput(name, value);
+  }
   fixture.detectChanges();
   return fixture;
+}
+
+/** The trimmed text of every element matching `selector`. */
+export function textsOf(fixture: ComponentFixture<unknown>, selector: string): string[] {
+  const elements = (fixture.nativeElement as HTMLElement).querySelectorAll(selector);
+  return [...elements].map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
 }
 
 /** The trimmed text of the first element matching `selector`. */

@@ -1,0 +1,111 @@
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 12px;
+}
+
+.wide,
+.grow {
+  flex: 1 1 240px;
+}
+
+.row > mat-form-field:not(.grow) {
+  width: 160px;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block-end: 16px;
+}
+
+section > * {
+  align-self: stretch;
+}
+
+section > button {
+  align-self: flex-start;
+}
+
+h3 {
+  margin: 8px 0 0;
+}
+
+.ingredient-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+
+.ingredient-group > * {
+  align-self: stretch;
+}
+
+.ingredient-group > button {
+  align-self: flex-start;
+}
+
+/* Mobile: amount, unit and name on one line, the remark below. */
+.ingredient {
+  display: grid;
+  grid-template-columns: 5rem 5rem 1fr auto;
+  grid-template-areas: 'amount unit name remove' 'remark remark remark .';
+  gap: 4px 8px;
+  margin-block-end: 12px;
+}
+
+.amount {
+  grid-area: amount;
+}
+
+.unit {
+  grid-area: unit;
+}
+
+.name {
+  grid-area: name;
+}
+
+.remark {
+  grid-area: remark;
+}
+
+.ingredient .remove {
+  grid-area: remove;
+}
+
+.remove {
+  margin-top: 4px;
+}
+
+@media (min-width: 720px) {
+  .ingredient {
+    grid-template-columns: 6rem 6rem 2fr 1.5fr auto;
+    grid-template-areas: 'amount unit name remark remove';
+    margin-block-end: 4px;
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--mat-sys-error);
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+}

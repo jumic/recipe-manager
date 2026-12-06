@@ -18,6 +18,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as nodejs from 'aws-cdk-lib/aws-lambda-nodejs';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -60,6 +61,15 @@ export class RecipeManagerStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
+    // The shared Collection (ADR-0001): one item per Recipe.
+    const recipesTable = new dynamodb.Table(this, 'Recipes', {
+      partitionKey: { name: 'id', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      encryption: dynamodb.TableEncryption.AWS_MANAGED,
+      deletionProtection: props.stage === 'prod',
+      removalPolicy: props.stage === 'prod' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
+    });
+
     const apiFunction = new nodejs.NodejsFunction(this, 'ApiFunction', {
       entry: `${repoRoot}apps/api/src/handler.ts`,
       projectRoot: repoRoot,
@@ -68,13 +78,18 @@ export class RecipeManagerStack extends Stack {
       architecture: lambda.Architecture.ARM_64,
       memorySize: 512,
       timeout: Duration.seconds(10),
-      environment: { POWERTOOLS_SERVICE_NAME: 'recipe-manager-api' },
+      environment: {
+        POWERTOOLS_SERVICE_NAME: 'recipe-manager-api',
+        RECIPES_TABLE: recipesTable.tableName,
+      },
       logGroup: new logs.LogGroup(this, 'ApiLogs', {
         retention: logs.RetentionDays.TWO_WEEKS,
         removalPolicy: RemovalPolicy.DESTROY,
       }),
       bundling: { format: nodejs.OutputFormat.ESM, minify: true, sourceMap: true },
     });
+
+    recipesTable.grantReadWriteData(apiFunction);
 
     const api = new apigw.HttpApi(this, 'Api', {
       description: 'Recipe Manager API, reached through CloudFront under /api/*',
@@ -156,16 +171,25 @@ export class RecipeManagerStack extends Stack {
       useCognitoProvidedValues: true,
     });
 
-    api.addRoutes({
-      path: '/api/me',
-      methods: [apigw.HttpMethod.GET],
-      integration: new HttpLambdaIntegration('ApiIntegration', apiFunction),
-      authorizer: new HttpJwtAuthorizer(
-        'MemberAuthorizer',
-        `https://cognito-idp.${Aws.REGION}.${Aws.URL_SUFFIX}/${userPool.userPoolId}`,
-        { jwtAudience: [webClient.userPoolClientId] },
-      ),
-    });
+    const apiIntegration = new HttpLambdaIntegration('ApiIntegration', apiFunction);
+    const memberAuthorizer = new HttpJwtAuthorizer(
+      'MemberAuthorizer',
+      `https://cognito-idp.${Aws.REGION}.${Aws.URL_SUFFIX}/${userPool.userPoolId}`,
+      { jwtAudience: [webClient.userPoolClientId] },
+    );
+    const apiRoutes: [string, apigw.HttpMethod][] = [
+      ['/api/me', apigw.HttpMethod.GET],
+      ['/api/recipes', apigw.HttpMethod.POST],
+      ['/api/recipes/{id}', apigw.HttpMethod.GET],
+    ];
+    for (const [path, method] of apiRoutes) {
+      api.addRoutes({
+        path,
+        methods: [method],
+        integration: apiIntegration,
+        authorizer: memberAuthorizer,
+      });
+    }
 
     new s3deploy.BucketDeployment(this, 'WebDeployment', {
       destinationBucket: webBucket,

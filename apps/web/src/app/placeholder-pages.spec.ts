@@ -1,4 +1,5 @@
 import type { Type } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { renderPage, textOf } from '../testing/render-page';
 import { ImportPage } from './import/import-page';
 import { RecipeListPage } from './recipes/recipe-list-page';
@@ -26,7 +27,7 @@ describe('pages not built yet', () => {
       'Bald kannst du hier ein Rezept über seine Quell-URL importieren und es vor dem Speichern prüfen.',
     ],
   ])('%s is labelled in the UI Language %s', async (_name, uiLanguage, page, heading, text) => {
-    const fixture = await renderPage(page, { uiLanguage });
+    const fixture = await renderPage(page, { uiLanguage, providers: [provideRouter([])] });
     await fixture.whenStable();
 
     expect(textOf(fixture, 'h2')).toBe(heading);

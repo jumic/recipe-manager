@@ -1,0 +1,60 @@
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+}
+
+.facts div {
+  display: flex;
+  gap: 6px;
+}
+
+.facts dt {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 16px;
+  list-style: none;
+}
+
+.tags li {
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+  font: var(--mat-sys-label-large);
+}
+
+h4 {
+  margin: 16px 0 4px;
+  font: var(--mat-sys-title-small);
+}
+
+.ingredient-group ul {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+
+.amount {
+  font-weight: 600;
+}
+
+.steps li,
+.note {
+  white-space: pre-line;
+}
+
+.steps li {
+  margin-block-end: 8px;
+}

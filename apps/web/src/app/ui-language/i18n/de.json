@@ -25,5 +25,72 @@
   "import": {
     "title": "Rezept importieren",
     "comingSoon": "Bald kannst du hier ein Rezept über seine Quell-URL importieren und es vor dem Speichern prüfen."
+  },
+  "recipe": {
+    "view": {
+      "servings": "Portionen",
+      "prep": "Vorbereitungszeit",
+      "cook": "Garzeit",
+      "total": "Gesamtzeit",
+      "tags": "Tags",
+      "ingredients": "Zutaten",
+      "steps": "Schritte",
+      "note": "Notiz",
+      "source": "Quelle:",
+      "notFound": "Dieses Rezept ist nicht in der Sammlung.",
+      "loadFailed": "Das Rezept konnte nicht geladen werden. Bitte lade die Seite neu."
+    },
+    "fields": {
+      "title": "Titel",
+      "servings": "Portionen",
+      "prepMinutes": "Vorbereitungszeit (Min.)",
+      "cookMinutes": "Garzeit (Min.)",
+      "totalMinutes": "Gesamtzeit (Min.)",
+      "recipeLanguage": "Sprache des Rezepts",
+      "tags": "Tags",
+      "note": "Notiz",
+      "sourceUrl": "Quell-URL",
+      "heading": "Überschrift (optional)",
+      "amount": "Menge",
+      "unit": "Einheit",
+      "name": "Name",
+      "remark": "Anmerkung",
+      "step": "Schritt {{number}}"
+    },
+    "form": {
+      "newTitle": "Neues Rezept",
+      "totalHint": "Leer lassen für Vorbereitungszeit + Garzeit",
+      "tagsHint": "Durch Kommas getrennt",
+      "addIngredient": "Zutat hinzufügen",
+      "addIngredientGroup": "Zutatengruppe hinzufügen",
+      "addStep": "Schritt hinzufügen",
+      "remove": "Entfernen",
+      "removeIngredient": "Zutat entfernen",
+      "removeIngredientGroup": "Zutatengruppe entfernen",
+      "removeStep": "Schritt entfernen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "invalid": "Bitte korrigiere die markierten Felder.",
+      "saveFailed": "Das Rezept konnte nicht gespeichert werden. Bitte versuche es noch einmal."
+    },
+    "errors": {
+      "required": "Bitte ausfüllen.",
+      "servings": "Eine ganze Zahl ab 1.",
+      "minutes": "Ganze Minuten, 0 oder mehr.",
+      "recipeLanguage": "Bitte wähle eine Sprache.",
+      "url": "Eine Webadresse, die mit https:// beginnt.",
+      "atLeastOneIngredientGroup": "Ein Rezept braucht mindestens eine Zutatengruppe.",
+      "atLeastOneIngredient": "Füge mindestens eine Zutat hinzu.",
+      "amount": "Eine Menge wie 2, 1/2 oder 1–2.",
+      "amountRange": "Ein Bereich muss aufsteigen, z. B. 1–2.",
+      "tooLong": "Zu lang.",
+      "tooMany": "Zu viele.",
+      "invalid": "Bitte prüfe diese Angabe."
+    }
+  },
+  "time": {
+    "minutes": "{{minutes}} Min.",
+    "hours": "{{hours}} Std.",
+    "hoursMinutes": "{{hours}} Std. {{minutes}} Min."
   }
 }

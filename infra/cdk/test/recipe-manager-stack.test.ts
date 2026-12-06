@@ -139,6 +139,52 @@ describe('RecipeManagerStack', () => {
     });
   });
 
+  it('routes the Recipe endpoints to the API', () => {
+    const routes = Object.values(template.findResources('AWS::ApiGatewayV2::Route')) as Resource[];
+
+    expect(routes.map((route) => route.Properties['RouteKey'])).toEqual(
+      expect.arrayContaining(['POST /api/recipes', 'GET /api/recipes/{id}']),
+    );
+  });
+
+  it('keeps the Collection in one on-demand table, one item per Recipe', () => {
+    template.resourceCountIs('AWS::DynamoDB::Table', 1);
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      BillingMode: 'PAY_PER_REQUEST',
+      KeySchema: [{ AttributeName: 'id', KeyType: 'HASH' }],
+      AttributeDefinitions: [{ AttributeName: 'id', AttributeType: 'S' }],
+    });
+  });
+
+  it('lets the API read and write the Recipes table it is told about', () => {
+    const table = { Ref: Match.stringLikeRegexp('^Recipes') };
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Environment: {
+        Variables: { POWERTOOLS_SERVICE_NAME: 'recipe-manager-api', RECIPES_TABLE: table },
+      },
+    });
+    template.hasResourceProperties('AWS::IAM::Policy', {
+      Roles: [{ Ref: Match.stringLikeRegexp('^ApiFunctionServiceRole') }],
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Action: Match.arrayWith(['dynamodb:GetItem', 'dynamodb:PutItem']),
+            Resource: Match.arrayWith([
+              { 'Fn::GetAtt': [Match.stringLikeRegexp('^Recipes'), 'Arn'] },
+            ]),
+          }),
+        ]),
+      },
+    });
+  });
+
+  it('keeps the prod Recipes when the stack goes', () => {
+    synth('prod').hasResource('AWS::DynamoDB::Table', {
+      DeletionPolicy: 'Retain',
+      Properties: { DeletionProtectionEnabled: true },
+    });
+  });
+
   it('keeps API logs for 14 days', () => {
     const [apiFunction] = Object.values(
       template.findResources('AWS::Lambda::Function', {

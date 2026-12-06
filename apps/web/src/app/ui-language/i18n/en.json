@@ -25,5 +25,72 @@
   "import": {
     "title": "Import a Recipe",
     "comingSoon": "Soon you can Import a Recipe here from its Source URL, and check it before you save it."
+  },
+  "recipe": {
+    "view": {
+      "servings": "Servings",
+      "prep": "Prep Time",
+      "cook": "Cook Time",
+      "total": "Total Time",
+      "tags": "Tags",
+      "ingredients": "Ingredients",
+      "steps": "Steps",
+      "note": "Note",
+      "source": "Source:",
+      "notFound": "This Recipe is not in the Collection.",
+      "loadFailed": "Couldn't load the Recipe. Please reload the page."
+    },
+    "fields": {
+      "title": "Title",
+      "servings": "Servings",
+      "prepMinutes": "Prep Time (min)",
+      "cookMinutes": "Cook Time (min)",
+      "totalMinutes": "Total Time (min)",
+      "recipeLanguage": "Recipe Language",
+      "tags": "Tags",
+      "note": "Note",
+      "sourceUrl": "Source URL",
+      "heading": "Heading (optional)",
+      "amount": "Amount",
+      "unit": "Unit",
+      "name": "Name",
+      "remark": "Remark",
+      "step": "Step {{number}}"
+    },
+    "form": {
+      "newTitle": "New Recipe",
+      "totalHint": "Leave empty for Prep Time + Cook Time",
+      "tagsHint": "Separated by commas",
+      "addIngredient": "Add Ingredient",
+      "addIngredientGroup": "Add Ingredient Group",
+      "addStep": "Add Step",
+      "remove": "Remove",
+      "removeIngredient": "Remove Ingredient",
+      "removeIngredientGroup": "Remove Ingredient Group",
+      "removeStep": "Remove Step",
+      "save": "Save",
+      "cancel": "Cancel",
+      "invalid": "Please correct the marked fields.",
+      "saveFailed": "Couldn't save the Recipe. Please try again."
+    },
+    "errors": {
+      "required": "Please fill this in.",
+      "servings": "A whole number from 1.",
+      "minutes": "Whole minutes, 0 or more.",
+      "recipeLanguage": "Please choose a language.",
+      "url": "A web address starting with https://.",
+      "atLeastOneIngredientGroup": "A Recipe needs at least one Ingredient Group.",
+      "atLeastOneIngredient": "Add at least one Ingredient.",
+      "amount": "An amount such as 2, 1/2 or 1–2.",
+      "amountRange": "A range has to go up, such as 1–2.",
+      "tooLong": "Too long.",
+      "tooMany": "Too many.",
+      "invalid": "Please check this."
+    }
+  },
+  "time": {
+    "minutes": "{{minutes}} min",
+    "hours": "{{hours}} h",
+    "hoursMinutes": "{{hours}} h {{minutes}} min"
   }
 }

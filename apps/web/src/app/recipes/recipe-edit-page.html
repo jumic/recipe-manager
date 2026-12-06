@@ -1,0 +1,185 @@
+<ng-container *transloco="let t">
+  <h2>{{ t('recipe.form.newTitle') }}</h2>
+
+  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <mat-form-field class="wide">
+      <mat-label>{{ t('recipe.fields.title') }}</mat-label>
+      <input matInput formControlName="title" required />
+      <mat-error>{{ t(issueKey(form.controls.title) ?? '') }}</mat-error>
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field>
+        <mat-label>{{ t('recipe.fields.servings') }}</mat-label>
+        <input
+          matInput
+          type="number"
+          inputmode="numeric"
+          min="1"
+          formControlName="servings"
+          required
+        />
+        <mat-error>{{ t(issueKey(form.controls.servings) ?? '') }}</mat-error>
+      </mat-form-field>
+      @for (time of times; track time) {
+        <mat-form-field>
+          <mat-label>{{ t('recipe.fields.' + time) }}</mat-label>
+          <input matInput type="number" inputmode="numeric" min="0" [formControlName]="time" />
+          @if (time === 'totalMinutes') {
+            <mat-hint>{{ t('recipe.form.totalHint') }}</mat-hint>
+          }
+          <mat-error>{{ t(issueKey(form.controls[time]) ?? '') }}</mat-error>
+        </mat-form-field>
+      }
+    </div>
+
+    <div class="row">
+      <mat-form-field>
+        <mat-label>{{ t('recipe.fields.recipeLanguage') }}</mat-label>
+        <select matNativeControl formControlName="recipeLanguage">
+          @for (language of recipeLanguages(); track language.code) {
+            <option [value]="language.code">{{ language.name }}</option>
+          }
+        </select>
+        <mat-error>{{ t(issueKey(form.controls.recipeLanguage) ?? '') }}</mat-error>
+      </mat-form-field>
+      <mat-form-field class="grow">
+        <mat-label>{{ t('recipe.fields.tags') }}</mat-label>
+        <input matInput formControlName="tags" />
+        <mat-hint>{{ t('recipe.form.tagsHint') }}</mat-hint>
+        <mat-error>{{ t(issueKey(form.controls.tags) ?? '') }}</mat-error>
+      </mat-form-field>
+    </div>
+
+    <section formArrayName="ingredientGroups">
+      <h3>{{ t('recipe.view.ingredients') }}</h3>
+      @if (issueKey(groups); as key) {
+        <p role="alert" class="error">{{ t(key) }}</p>
+      }
+      @for (group of groups.controls; track group; let g = $index) {
+        <fieldset class="ingredient-group" [formGroupName]="g">
+          <div class="row">
+            <mat-form-field class="grow" subscriptSizing="dynamic">
+              <mat-label>{{ t('recipe.fields.heading') }}</mat-label>
+              <input matInput formControlName="heading" />
+              <mat-error>{{ t(issueKey(group.controls.heading) ?? '') }}</mat-error>
+            </mat-form-field>
+            <button
+              matButton
+              type="button"
+              [attr.aria-label]="t('recipe.form.removeIngredientGroup')"
+              (click)="groups.removeAt(g)"
+            >
+              {{ t('recipe.form.remove') }}
+            </button>
+          </div>
+          @if (issueKey(group.controls.ingredients); as key) {
+            <p role="alert" class="error">{{ t(key) }}</p>
+          }
+          <div formArrayName="ingredients">
+            @for (
+              ingredient of group.controls.ingredients.controls;
+              track ingredient;
+              let i = $index
+            ) {
+              <div class="ingredient" [formGroupName]="i">
+                <mat-form-field class="amount" subscriptSizing="dynamic">
+                  <mat-label>{{ t('recipe.fields.amount') }}</mat-label>
+                  <input matInput formControlName="amount" />
+                  <mat-error>{{ t(issueKey(ingredient.controls.amount) ?? '') }}</mat-error>
+                </mat-form-field>
+                <mat-form-field class="unit" subscriptSizing="dynamic">
+                  <mat-label>{{ t('recipe.fields.unit') }}</mat-label>
+                  <input matInput formControlName="unit" />
+                  <mat-error>{{ t(issueKey(ingredient.controls.unit) ?? '') }}</mat-error>
+                </mat-form-field>
+                <mat-form-field class="name" subscriptSizing="dynamic">
+                  <mat-label>{{ t('recipe.fields.name') }}</mat-label>
+                  <input matInput formControlName="name" required />
+                  <mat-error>{{ t(issueKey(ingredient.controls.name) ?? '') }}</mat-error>
+                </mat-form-field>
+                <mat-form-field class="remark" subscriptSizing="dynamic">
+                  <mat-label>{{ t('recipe.fields.remark') }}</mat-label>
+                  <input matInput formControlName="remark" />
+                  <mat-error>{{ t(issueKey(ingredient.controls.remark) ?? '') }}</mat-error>
+                </mat-form-field>
+                <button
+                  matIconButton
+                  type="button"
+                  class="remove"
+                  [attr.aria-label]="t('recipe.form.removeIngredient')"
+                  (click)="group.controls.ingredients.removeAt(i)"
+                >
+                  ✕
+                </button>
+              </div>
+            }
+          </div>
+          <button matButton type="button" (click)="addIngredient(group)">
+            {{ t('recipe.form.addIngredient') }}
+          </button>
+        </fieldset>
+      }
+      <button matButton="outlined" type="button" (click)="addIngredientGroup()">
+        {{ t('recipe.form.addIngredientGroup') }}
+      </button>
+    </section>
+
+    <section formArrayName="steps">
+      <h3>{{ t('recipe.view.steps') }}</h3>
+      @if (issueKey(steps); as key) {
+        <p role="alert" class="error">{{ t(key) }}</p>
+      }
+      @for (step of steps.controls; track step; let s = $index) {
+        <div class="row">
+          <mat-form-field class="grow">
+            <mat-label>{{ t('recipe.fields.step', { number: s + 1 }) }}</mat-label>
+            <textarea matInput rows="3" [formControlName]="s" required></textarea>
+            <mat-error>{{ t(issueKey(step) ?? '') }}</mat-error>
+          </mat-form-field>
+          <button
+            matIconButton
+            type="button"
+            class="remove"
+            [attr.aria-label]="t('recipe.form.removeStep')"
+            (click)="steps.removeAt(s)"
+          >
+            ✕
+          </button>
+        </div>
+      }
+      <button matButton="outlined" type="button" (click)="addStep()">
+        {{ t('recipe.form.addStep') }}
+      </button>
+    </section>
+
+    <section>
+      <mat-form-field class="wide">
+        <mat-label>{{ t('recipe.fields.note') }}</mat-label>
+        <textarea matInput rows="3" formControlName="note"></textarea>
+        <mat-error>{{ t(issueKey(form.controls.note) ?? '') }}</mat-error>
+      </mat-form-field>
+      <mat-form-field class="wide">
+        <mat-label>{{ t('recipe.fields.sourceUrl') }}</mat-label>
+        <input matInput type="url" inputmode="url" formControlName="sourceUrl" />
+        <mat-error>{{ t(issueKey(form.controls.sourceUrl) ?? '') }}</mat-error>
+      </mat-form-field>
+    </section>
+
+    @if (problem(); as problem) {
+      <p role="alert" class="error">
+        {{ problem === 'invalid' ? t('recipe.form.invalid') : t('recipe.form.saveFailed') }}
+      </p>
+    }
+    @if (issueKey(form); as key) {
+      <p role="alert" class="error">{{ t(key) }}</p>
+    }
+
+    <div class="actions">
+      <button matButton="filled" type="submit" [disabled]="saving()">
+        {{ t('recipe.form.save') }}
+      </button>
+      <a matButton routerLink="/recipes">{{ t('recipe.form.cancel') }}</a>
+    </div>
+  </form>
+</ng-container>
