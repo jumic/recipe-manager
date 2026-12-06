@@ -46,3 +46,17 @@ updates:
     groups:
       terraform:
         patterns: ['*']
+
+  # The AWS Emulator's base image; the emulator's own version is bumped by hand.
+  - package-ecosystem: docker
+    directory: /docker/aws-emulator
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: chore(deps)
+    labels: []
+    groups:
+      docker:
+        patterns: ['*']

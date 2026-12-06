@@ -36,6 +36,18 @@ _Avoid_: Instruction, direction, method
 The number of portions the Recipe's Ingredient amounts are written for.
 _Avoid_: Yield, portions count
 
+**Prep Time**:
+The time spent getting a Recipe's Ingredients ready before the cooking starts.
+_Avoid_: Preparation, active time
+
+**Cook Time**:
+The time a Recipe spends cooking or baking.
+_Avoid_: Baking time
+
+**Total Time**:
+The time a Recipe takes from start to finish. When the Recipe gives none, it is the Prep Time plus the Cook Time.
+_Avoid_: Duration
+
 **Scaling**:
 Showing a Recipe's Ingredient amounts recalculated for a different number of Servings, without changing the Recipe itself.
 _Avoid_: Converting, resizing

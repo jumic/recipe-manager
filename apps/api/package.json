@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@aws-lambda-powertools/logger": "^2.37.0",
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "@recipe-manager/recipe-model": "workspace:*",
     "hono": "^4.13.23"
   },

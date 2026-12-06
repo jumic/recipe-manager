@@ -35,3 +35,6 @@ Thumbs.db
 # Playwright
 test-results/
 playwright-report/
+
+# AWS Emulator state and CA certificate (compose.yaml)
+.aws-emulator/

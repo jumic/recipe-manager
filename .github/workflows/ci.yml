@@ -65,6 +65,13 @@ jobs:
 
       - run: pnpm typecheck
 
+      # The API tests run against it (ADR-0004). As the runner's user, so the
+      # tests can read the CA certificate it writes into .aws-emulator/.
+      - name: Start AWS Emulator
+        run: |
+          mkdir -p .aws-emulator
+          EMULATOR_USER="$(id -u):$(id -g)" docker compose up --detach --wait
+
       - run: pnpm test
 
       - run: pnpm build

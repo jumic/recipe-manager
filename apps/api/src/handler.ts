@@ -3,8 +3,14 @@ import type { Member } from '@recipe-manager/recipe-model';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, Context } from 'aws-lambda';
 import { Hono } from 'hono';
 import { handle, type LambdaContext, type LambdaEvent } from 'hono/aws-lambda';
+import { Collection } from './recipes/collection.ts';
+import { recipeRoutes } from './recipes/recipe-routes.ts';
 
 const logger = new Logger();
+
+const recipesTable = process.env['RECIPES_TABLE'];
+if (!recipesTable) throw new Error('RECIPES_TABLE must name the Recipes table');
+const collection = new Collection(recipesTable);
 
 type Env = {
   Bindings: { event: LambdaEvent; lambdaContext: LambdaContext };
@@ -26,7 +32,13 @@ app.use(async (c, next) => {
   return next();
 });
 
+app.onError((error, c) => {
+  logger.error('request failed', error);
+  return c.json({ message: 'Internal Server Error' }, 500);
+});
+
 app.get('/me', (c) => c.json(c.get('member')));
+app.route('/recipes', recipeRoutes(collection));
 
 function memberFromClaims(event: LambdaEvent): Member | undefined {
   const context = event.requestContext as {

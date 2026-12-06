@@ -13,6 +13,15 @@ export const routes: Routes = [
         loadComponent: () => import('./recipes/recipe-list-page').then((m) => m.RecipeListPage),
       },
       {
+        path: 'recipes/new',
+        loadComponent: () => import('./recipes/recipe-edit-page').then((m) => m.RecipeEditPage),
+      },
+      {
+        // `id` reaches the page as an input (withComponentInputBinding).
+        path: 'recipes/:id',
+        loadComponent: () => import('./recipes/recipe-view-page').then((m) => m.RecipeViewPage),
+      },
+      {
         path: 'import',
         loadComponent: () => import('./import/import-page').then((m) => m.ImportPage),
       },

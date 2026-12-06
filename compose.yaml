@@ -1,0 +1,23 @@
+# Local AWS for the API tests (ADR-0004): `docker compose up -d --wait`.
+# State lives in memory only; restart the emulator for an empty one.
+services:
+  aws-emulator:
+    build: docker/aws-emulator
+    # No request signing: the tests need no generated credentials.
+    command: ['--port', '9297', '--auth', 'off']
+    # On Linux, run as the current user so the files it writes stay readable:
+    # EMULATOR_USER="$(id -u):$(id -g)" docker compose up -d --wait
+    user: ${EMULATOR_USER:-1000}
+    ports:
+      # Only reachable from this machine.
+      - 127.0.0.1:9297:9297
+    volumes:
+      # The emulator writes its CA certificate here on every start; the API
+      # tests trust it (apps/api/src/testing/aws-emulator.ts).
+      - ./.aws-emulator:/home/emulator/.aws/emulator
+    mem_limit: 2g
+    healthcheck:
+      test: ['CMD', 'curl', '-fsk', 'https://127.0.0.1:9297/__admin/health']
+      interval: 2s
+      timeout: 2s
+      retries: 30

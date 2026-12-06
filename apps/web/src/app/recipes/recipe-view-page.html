@@ -1,0 +1,85 @@
+<ng-container *transloco="let t">
+  @if (recipeResource.hasValue()) {
+    @let recipe = recipeResource.value();
+    <!-- The Recipe's own text is marked with its Recipe Language; the labels around it are in the UI Language. -->
+    <h2 [lang]="recipe.recipeLanguage">{{ recipe.title }}</h2>
+
+    <dl class="facts">
+      <div>
+        <dt>{{ t('recipe.view.servings') }}</dt>
+        <dd>{{ recipe.servings }}</dd>
+      </div>
+      @for (time of times(); track time.label) {
+        <div>
+          <dt>{{ t(time.label) }}</dt>
+          <dd>{{ t(time.translation.key, time.translation.params) }}</dd>
+        </div>
+      }
+    </dl>
+
+    @if (recipe.tags.length > 0) {
+      <ul class="tags" [attr.aria-label]="t('recipe.view.tags')" [lang]="recipe.recipeLanguage">
+        @for (tag of recipe.tags; track $index) {
+          <li>{{ tag }}</li>
+        }
+      </ul>
+    }
+
+    <section>
+      <h3>{{ t('recipe.view.ingredients') }}</h3>
+      @for (group of recipe.ingredientGroups; track $index) {
+        <div class="ingredient-group" [lang]="recipe.recipeLanguage">
+          @if (group.heading) {
+            <h4>{{ group.heading }}</h4>
+          }
+          <ul>
+            @for (ingredient of group.ingredients; track $index) {
+              <li>
+                @if (ingredient.amount !== undefined || ingredient.unit) {
+                  <span class="amount"
+                    >{{ formatAmount(ingredient, recipe.recipeLanguage) }}
+                    {{ ingredient.unit }}</span
+                  >
+                }
+                {{ ingredient.name }}{{ ingredient.remark ? ', ' + ingredient.remark : '' }}
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    </section>
+
+    @if (recipe.steps.length > 0) {
+      <section>
+        <h3>{{ t('recipe.view.steps') }}</h3>
+        <ol class="steps" [lang]="recipe.recipeLanguage">
+          @for (step of recipe.steps; track $index) {
+            <li>{{ step }}</li>
+          }
+        </ol>
+      </section>
+    }
+
+    @if (recipe.note) {
+      <section>
+        <h3>{{ t('recipe.view.note') }}</h3>
+        <p class="note" [lang]="recipe.recipeLanguage">{{ recipe.note }}</p>
+      </section>
+    }
+
+    @if (recipe.sourceUrl) {
+      <p>
+        {{ t('recipe.view.source') }}
+        <a class="source" [href]="recipe.sourceUrl" target="_blank" rel="noopener noreferrer">{{
+          hostOf(recipe.sourceUrl)
+        }}</a>
+      </p>
+    }
+  } @else if (recipeResource.error()) {
+    <p role="alert">
+      {{ notFound() ? t('recipe.view.notFound') : t('recipe.view.loadFailed') }}
+    </p>
+  } @else {
+    <p>{{ t('common.loading') }}</p>
+  }
+</ng-container>
