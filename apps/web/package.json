@@ -31,7 +31,7 @@
     "@angular/cli": "^22.3.1",
     "@angular/compiler-cli": "^22.3.2",
     "@types/node": "catalog:",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.1.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
