@@ -10,10 +10,10 @@
   "dependencies": {
     "@aws-lambda-powertools/logger": "^2.37.0",
     "@recipe-manager/recipe-model": "workspace:*",
-    "hono": "^4.13.26"
+    "hono": "^5.0.3"
   },
   "devDependencies": {
-    "@types/aws-lambda": "^8.10.164",
+    "@types/aws-lambda": "^8.10.165",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

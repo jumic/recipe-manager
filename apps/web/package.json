@@ -20,7 +20,7 @@
     "@angular/material": "^22.3.3",
     "@angular/platform-browser": "^22.3.3",
     "@angular/router": "^22.3.3",
-    "@jsverse/transloco": "^8.4.0",
+    "@jsverse/transloco": "^8.4.1",
     "@recipe-manager/recipe-model": "workspace:*",
     "angular-auth-oidc-client": "^22.0.3",
     "rxjs": "~7.8.0",
@@ -31,7 +31,7 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.2",
     "@types/node": "catalog:",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.3.0",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
